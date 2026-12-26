@@ -11,7 +11,10 @@ const PROJECT_ID = process.env.GCP_PROJECT || "demo-no-project";
 const CUSTOMER_A_UID = "customer_alice_01";
 const CUSTOMER_B_UID = "customer_bob_02";
 const ADMIN_UID = "owner_shanim_03";
-const ADMIN_EMAIL = "muhammedshanimkc10@gmail.com";
+const ADMIN_EMAIL = "muhammedashrafkc982@gmail.com";
+const ADMIN_EMAIL_2 = "muhammedashrafkc515@gmail.com";
+const ADMIN_EMAIL_3 = "muhammedshanim60@gmail.com";
+const OLD_EMAIL = "muhammedshanimkc10@gmail.com";
 const [emulatorHost, emulatorPortStr] = (process.env.FIRESTORE_EMULATOR_HOST || "127.0.0.1:8085").split(":");
 const emulatorPort = parseInt(emulatorPortStr, 10);
 
@@ -116,6 +119,22 @@ test("Shared services and banners: Admin writes, all signed-in devices read live
     })
   );
   await assertFails(custB.collection("banners").doc("bn_1").delete());
+
+  // All 3 allowed verified admin emails can manage shared catalog
+  for (const [idx, email] of [ADMIN_EMAIL, ADMIN_EMAIL_2, ADMIN_EMAIL_3].entries()) {
+    const db = testEnv.authenticatedContext(`admin_${idx}`, { email, email_verified: true }).firestore();
+    await assertSucceeds(db.collection("services").doc("svc_gas").update({
+      title: `Gas Repair ${idx}`,
+      updatedAt: new Date(Date.now() - 500),
+    }));
+  }
+
+  // Unlisted email (including old removed admin email) is blocked
+  const oldDb = testEnv.authenticatedContext("old_admin", {
+    email: OLD_EMAIL,
+    email_verified: true,
+  }).firestore();
+  await assertFails(oldDb.collection("services").doc("svc_gas").delete());
 
   // Unverified spoof email cannot write services
   const spoofDb = testEnv.authenticatedContext("spoof", {

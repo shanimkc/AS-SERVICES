@@ -75,22 +75,24 @@ import com.example.ui.theme.StatusDangerBorder
 import kotlinx.coroutines.launch
 
 @Composable
-fun AuthScreen() {
+fun AuthScreen(initialError: String? = null) {
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
   var visible by remember { mutableStateOf(false) }
   var isLoading by remember { mutableStateOf(false) }
-  var errorMessage by remember { mutableStateOf<String?>(null) }
+  var errorMessage by remember(initialError) { mutableStateOf(initialError) }
 
   LaunchedEffect(Unit) {
     visible = true
-    isLoading = true
-    when (val auto = GoogleAuthHelper.attemptAutoSignIn(context)) {
-      GoogleAuthResult.Success -> Unit
-      GoogleAuthResult.NoSavedCredential, GoogleAuthResult.Cancelled -> Unit
-      is GoogleAuthResult.Error -> errorMessage = auto.message
+    if (initialError == null) {
+      isLoading = true
+      when (val auto = GoogleAuthHelper.attemptAutoSignIn(context)) {
+        GoogleAuthResult.Success -> Unit
+        GoogleAuthResult.NoSavedCredential, GoogleAuthResult.Cancelled -> Unit
+        is GoogleAuthResult.Error -> errorMessage = auto.message
+      }
+      isLoading = false
     }
-    isLoading = false
   }
 
   Box(

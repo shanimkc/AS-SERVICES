@@ -60,43 +60,57 @@ class AdminActivity : ComponentActivity() {
       val auth = remember { Firebase.auth }
       val currentUser by remember { auth.authStateFlow() }
         .collectAsStateWithLifecycle(initialValue = auth.currentUser)
+      val deniedErrorState = remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
 
       AsAdminTheme {
         AnimatedAuroraBackground {
           val user = currentUser
           if (user == null) {
-            AuthScreen()
+            AuthScreen(initialError = deniedErrorState.value)
           } else {
             key(user.uid) {
               val isAdminUser = AdminRepository.isVerifiedAdmin(user.email, user.isEmailVerified)
               if (!isAdminUser) {
-                androidx.compose.foundation.layout.Box(
-                  modifier = androidx.compose.ui.Modifier
+                androidx.compose.runtime.LaunchedEffect(user.uid) {
+                  deniedErrorState.value = "Access denied: ${user.email.orEmpty()} is not authorized."
+                  GoogleAuthHelper.signOut(context)
+                }
+                Box(
+                  modifier = Modifier
                     .fillMaxSize()
                     .padding(24.dp),
-                  contentAlignment = androidx.compose.ui.Alignment.Center,
+                  contentAlignment = Alignment.Center,
                 ) {
                   com.example.ui.components.GlassCard(strong = true) {
-                    androidx.compose.material3.Text(
-                      text = "Admin Access Only",
-                      style = androidx.compose.material3.MaterialTheme.typography.titleLarge,
+                    Text(
+                      text = "Access Denied",
+                      style = MaterialTheme.typography.titleLarge,
+                      color = com.example.ui.theme.CrimsonPrimary,
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                      text = "Only authorized admin emails can sign in.",
+                      style = MaterialTheme.typography.bodyMedium,
                       color = com.example.ui.theme.InkPrimary,
                     )
-                    androidx.compose.foundation.layout.Spacer(modifier = androidx.compose.ui.Modifier.height(6.dp))
-                    androidx.compose.material3.Text(
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
                       text = user.email.orEmpty(),
-                      style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                      style = MaterialTheme.typography.bodySmall,
                       color = com.example.ui.theme.InkMuted,
                     )
-                    androidx.compose.foundation.layout.Spacer(modifier = androidx.compose.ui.Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
                     com.example.ui.components.PrimaryRedButton(
                       text = "Sign Out",
                       onClick = { scope.launch { GoogleAuthHelper.signOut(context) } },
-                      modifier = androidx.compose.ui.Modifier.fillMaxWidth(),
+                      modifier = Modifier.fillMaxWidth(),
                     )
                   }
                 }
               } else {
+                androidx.compose.runtime.LaunchedEffect(user.uid) {
+                  deniedErrorState.value = null
+                }
                 val repo = remember(user.uid) {
                   AdminRepository(context.applicationContext, user.uid, isAdminView = true)
                 }

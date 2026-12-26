@@ -34,10 +34,14 @@ class AdminRepository(
   )
 
   companion object {
-    const val ADMIN_EMAIL = "muhammedshanimkc10@gmail.com"
+    val ADMIN_EMAILS: Set<String> = setOf(
+      "muhammedashrafkc982@gmail.com",
+      "muhammedashrafkc515@gmail.com",
+      "muhammedshanim60@gmail.com",
+    )
 
     fun isVerifiedAdmin(email: String?, emailVerified: Boolean): Boolean =
-      emailVerified && email.equals(ADMIN_EMAIL, ignoreCase = true)
+      emailVerified && email?.trim()?.lowercase() in ADMIN_EMAILS
   }
 
   // Unified live collections shared across all devices and both apps
