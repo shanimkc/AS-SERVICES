@@ -1,0 +1,6 @@
+{
+  "name": "AS Services Admin",
+  "description": "Red and white glassmorphic Firebase Admin companion app for AS Services Areekode with live booking management, service catalog editor, visual analytics dashboard, and review moderation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

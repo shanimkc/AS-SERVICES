@@ -1,0 +1,220 @@
+{
+  "entities": {
+    "AdminService": {
+      "title": "AdminService",
+      "description": "A repair service entry managed in the AS Services Admin catalog.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "description": "UID of the workspace owner."
+        },
+        "title": {
+          "type": "string",
+          "description": "Display name of the repair service (2-80 chars)."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["GAS", "COOKERS", "APPLIANCES", "SAFETY"],
+          "description": "Category enum name."
+        },
+        "duration": {
+          "type": "string",
+          "description": "Estimated service duration text (e.g. 45 min)."
+        },
+        "details": {
+          "type": "string",
+          "description": "Service description and technician scope (5-600 chars)."
+        },
+        "photoPreset": {
+          "type": "string",
+          "enum": ["gas_stove", "pressure_cooker", "chimney_hob", "appliance", "custom"],
+          "description": "Bundled drawable preset key or custom for picked photo."
+        },
+        "photoUri": {
+          "type": "string",
+          "description": "Optional app-local primary photo URI string picked via Android Photo Picker."
+        },
+        "photoUris": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Optional ordered list of up to 6 local photo paths for the service image slider."
+        },
+        "photoPresets": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Optional ordered list of up to 6 preset drawable keys for the service image slider."
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether the service is currently active in the catalog."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Update timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["ownerUid", "title", "category", "duration", "details", "photoPreset", "active", "createdAt", "updatedAt"]
+    },
+    "BookingRecord": {
+      "title": "BookingRecord",
+      "description": "An incoming or historical customer repair booking managed in Live Booking Management.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "description": "UID of the workspace owner."
+        },
+        "customerName": {
+          "type": "string",
+          "description": "Customer full name."
+        },
+        "customerPhone": {
+          "type": "string",
+          "description": "Customer phone number."
+        },
+        "address": {
+          "type": "string",
+          "description": "Full customer service address."
+        },
+        "serviceId": {
+          "type": "string",
+          "description": "Optional reference ID to the service catalog entry."
+        },
+        "serviceTitle": {
+          "type": "string",
+          "description": "Name of the booked repair service."
+        },
+        "preferredSlot": {
+          "type": "string",
+          "description": "Requested visit time slot."
+        },
+        "issueNote": {
+          "type": "string",
+          "description": "Optional problem description from the customer."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING", "IN_PROGRESS", "COMPLETED", "CANCELLED"],
+          "description": "Lifecycle status of the booking."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Update timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["ownerUid", "customerName", "customerPhone", "address", "serviceTitle", "preferredSlot", "status", "createdAt", "updatedAt"]
+    },
+    "ReviewRecord": {
+      "title": "ReviewRecord",
+      "description": "A customer rating and feedback submission queued for admin moderation.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "description": "UID of the workspace owner."
+        },
+        "serviceId": {
+          "type": "string",
+          "description": "Optional service document ID."
+        },
+        "serviceTitle": {
+          "type": "string",
+          "description": "Service name that was reviewed."
+        },
+        "customerName": {
+          "type": "string",
+          "description": "Reviewer display name."
+        },
+        "rating": {
+          "type": "integer",
+          "description": "Star rating from 1 to 5."
+        },
+        "comment": {
+          "type": "string",
+          "description": "Written customer feedback."
+        },
+        "moderationStatus": {
+          "type": "string",
+          "enum": ["PENDING", "APPROVED", "REJECTED"],
+          "description": "Moderation state of the review."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Update timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["ownerUid", "serviceTitle", "customerName", "rating", "comment", "moderationStatus", "createdAt", "updatedAt"]
+    },
+    "BannerRecord": {
+      "title": "BannerRecord",
+      "description": "Promotional banner displayed in the auto-sliding carousel at the top of the User app.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "title": { "type": "string" },
+        "subtitle": { "type": "string" },
+        "imagePreset": { "type": "string", "enum": ["gas_stove", "pressure_cooker", "chimney_hob", "appliance", "custom"] },
+        "imageUri": { "type": "string" },
+        "targetLink": { "type": "string" },
+        "sortOrder": { "type": "integer" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "title", "imagePreset", "sortOrder", "active", "createdAt", "updatedAt"]
+    },
+    "FcmDeviceToken": {
+      "title": "FcmDeviceToken",
+      "description": "Admin device FCM registration token for instant new-booking alerts.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "token": { "type": "string" },
+        "platform": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "token", "platform", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/services/{serviceId}": {
+      "schema": { "$ref": "#/entities/AdminService" },
+      "description": "Per-admin repair service catalog with multi-photo gallery, duration, details, and active status."
+    },
+    "/users/{userId}/bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/BookingRecord" },
+      "description": "Live incoming and historical customer repair bookings."
+    },
+    "/users/{userId}/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/ReviewRecord" },
+      "description": "Customer ratings and written feedback pending or completed moderation."
+    },
+    "/users/{userId}/banners/{bannerId}": {
+      "schema": { "$ref": "#/entities/BannerRecord" },
+      "description": "Ordered promotional banners shown in the User app auto-sliding carousel."
+    },
+    "/users/{userId}/fcmTokens/{tokenId}": {
+      "schema": { "$ref": "#/entities/FcmDeviceToken" },
+      "description": "Admin device FCM tokens used to notify about new incoming repair bookings."
+    }
+  }
+}

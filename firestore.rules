@@ -1,0 +1,239 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        ('email_verified' in request.auth.token &&
+         request.auth.token.email_verified == true &&
+         'email' in request.auth.token &&
+         request.auth.token.email == 'muhammedshanimkc10@gmail.com')
+      );
+    }
+
+    function isOwnerOrAdmin(userId) {
+      return isSignedIn() && (request.auth.uid == userId || isAdmin());
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- Entity Validation Helpers ---
+    function isValidService(data) {
+      return data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 80 &&
+             data.category in ['GAS', 'COOKERS', 'APPLIANCES', 'SAFETY'] &&
+             data.duration is string && data.duration.size() >= 2 && data.duration.size() <= 40 &&
+             data.details is string && data.details.size() >= 5 && data.details.size() <= 600 &&
+             data.photoPreset in ['gas_stove', 'pressure_cooker', 'chimney_hob', 'appliance', 'custom'] &&
+             (!('photoUri' in data) || data.photoUri == null || (data.photoUri is string && data.photoUri.size() <= 1000)) &&
+             (!('photoUris' in data) || (data.photoUris is list && data.photoUris.size() <= 6)) &&
+             (!('photoPresets' in data) || (data.photoPresets is list && data.photoPresets.size() <= 6)) &&
+             data.active is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBooking(data) {
+      return data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+             data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 80 &&
+             data.customerPhone is string && data.customerPhone.size() >= 6 && data.customerPhone.size() <= 20 &&
+             data.address is string && data.address.size() >= 5 && data.address.size() <= 400 &&
+             (!('serviceId' in data) || data.serviceId == null || (data.serviceId is string && data.serviceId.size() <= 128)) &&
+             data.serviceTitle is string && data.serviceTitle.size() >= 2 && data.serviceTitle.size() <= 80 &&
+             data.preferredSlot is string && data.preferredSlot.size() >= 2 && data.preferredSlot.size() <= 60 &&
+             (!('issueNote' in data) || data.issueNote == null || (data.issueNote is string && data.issueNote.size() <= 300)) &&
+             data.status in ['PENDING', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidReview(data) {
+      return data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+             (!('serviceId' in data) || data.serviceId == null || (data.serviceId is string && data.serviceId.size() <= 128)) &&
+             data.serviceTitle is string && data.serviceTitle.size() >= 2 && data.serviceTitle.size() <= 80 &&
+             data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 80 &&
+             data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+             data.comment is string && data.comment.size() >= 4 && data.comment.size() <= 500 &&
+             data.moderationStatus in ['PENDING', 'APPROVED', 'REJECTED'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBanner(data) {
+      return data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 80 &&
+             (!('subtitle' in data) || data.subtitle == null || (data.subtitle is string && data.subtitle.size() <= 140)) &&
+             data.imagePreset in ['gas_stove', 'pressure_cooker', 'chimney_hob', 'appliance', 'custom'] &&
+             (!('imageUri' in data) || data.imageUri == null || (data.imageUri is string && data.imageUri.size() <= 1000)) &&
+             (!('targetLink' in data) || data.targetLink == null || (data.targetLink is string && data.targetLink.size() <= 500)) &&
+             data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 10000 &&
+             data.active is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidFcmToken(data) {
+      return data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+             data.token is string && data.token.size() >= 10 && data.token.size() <= 4096 &&
+             data.platform == 'android' &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // Read-only admin allowlist (clients can never self-assign admin role)
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && request.auth.uid == adminId;
+      allow list, create, update, delete: if false;
+    }
+
+    // --- Shared Live Database (All devices & apps sync here) ---
+
+    // Shared Service Catalog: any signed-in user reads live; only Admin edits
+    match /services/{serviceId} {
+      allow list: if isSignedIn();
+      allow get: if isValidId(serviceId) && isSignedIn();
+
+      allow create: if isAdmin() &&
+                       isValidId(serviceId) &&
+                       isValidService(incoming()) &&
+                       incoming().ownerUid == request.auth.uid &&
+                       incoming().keys().hasAll(['ownerUid', 'title', 'category', 'duration', 'details', 'photoPreset', 'active', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['ownerUid', 'title', 'category', 'duration', 'details', 'photoPreset', 'photoUri', 'photoUris', 'photoPresets', 'active', 'createdAt', 'updatedAt']);
+
+      allow update: if isAdmin() &&
+                       isValidId(serviceId) &&
+                       isValidService(incoming()) &&
+                       incoming().ownerUid == existing().ownerUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'duration', 'details', 'photoPreset', 'photoUri', 'photoUris', 'photoPresets', 'active', 'updatedAt']);
+
+      allow delete: if isValidId(serviceId) && isAdmin();
+    }
+
+    // Shared Banner Carousel: any signed-in user reads live; only Admin edits
+    match /banners/{bannerId} {
+      allow list: if isSignedIn();
+      allow get: if isValidId(bannerId) && isSignedIn();
+
+      allow create: if isAdmin() &&
+                       isValidId(bannerId) &&
+                       isValidBanner(incoming()) &&
+                       incoming().ownerUid == request.auth.uid &&
+                       incoming().keys().hasAll(['ownerUid', 'title', 'imagePreset', 'sortOrder', 'active', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['ownerUid', 'title', 'subtitle', 'imagePreset', 'imageUri', 'targetLink', 'sortOrder', 'active', 'createdAt', 'updatedAt']);
+
+      allow update: if isAdmin() &&
+                       isValidId(bannerId) &&
+                       isValidBanner(incoming()) &&
+                       incoming().ownerUid == existing().ownerUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subtitle', 'imagePreset', 'imageUri', 'targetLink', 'sortOrder', 'active', 'updatedAt']);
+
+      allow delete: if isValidId(bannerId) && isAdmin();
+    }
+
+    // Shared Bookings Queue: customers create & view their own; Admin views & manages all
+    match /bookings/{bookingId} {
+      allow list: if isAdmin() || (isSignedIn() && existing().ownerUid == request.auth.uid);
+      allow get: if isValidId(bookingId) && (isAdmin() || (isSignedIn() && existing().ownerUid == request.auth.uid));
+
+      allow create: if isSignedIn() &&
+                       isValidId(bookingId) &&
+                       isValidBooking(incoming()) &&
+                       incoming().ownerUid == request.auth.uid &&
+                       incoming().status == 'PENDING' &&
+                       incoming().keys().hasAll(['ownerUid', 'customerName', 'customerPhone', 'address', 'serviceTitle', 'preferredSlot', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['ownerUid', 'customerName', 'customerPhone', 'address', 'serviceId', 'serviceTitle', 'preferredSlot', 'issueNote', 'status', 'createdAt', 'updatedAt']);
+
+      allow update: if isSignedIn() &&
+                       isValidId(bookingId) &&
+                       isValidBooking(incoming()) &&
+                       incoming().ownerUid == existing().ownerUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         isAdmin() || (
+                           existing().ownerUid == request.auth.uid &&
+                           existing().status in ['PENDING', 'IN_PROGRESS'] &&
+                           (
+                             (incoming().status == 'CANCELLED' &&
+                              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+                             incoming().diff(existing()).affectedKeys().hasOnly(['customerName', 'customerPhone', 'address', 'serviceId', 'serviceTitle', 'preferredSlot', 'issueNote', 'updatedAt'])
+                           )
+                         )
+                       );
+
+      allow delete: if isValidId(bookingId) && isAdmin();
+    }
+
+    // Shared Reviews: everyone signed-in reads APPROVED; owners read their own; Admin moderates all
+    match /reviews/{reviewId} {
+      allow list: if isAdmin() || (isSignedIn() && (existing().moderationStatus == 'APPROVED' || existing().ownerUid == request.auth.uid));
+      allow get: if isValidId(reviewId) && (isAdmin() || (isSignedIn() && (existing().moderationStatus == 'APPROVED' || existing().ownerUid == request.auth.uid)));
+
+      allow create: if isSignedIn() &&
+                       isValidId(reviewId) &&
+                       isValidReview(incoming()) &&
+                       incoming().ownerUid == request.auth.uid &&
+                       incoming().moderationStatus == 'PENDING' &&
+                       incoming().keys().hasAll(['ownerUid', 'serviceTitle', 'customerName', 'rating', 'comment', 'moderationStatus', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['ownerUid', 'serviceId', 'serviceTitle', 'customerName', 'rating', 'comment', 'moderationStatus', 'createdAt', 'updatedAt']);
+
+      allow update: if isAdmin() &&
+                       isValidId(reviewId) &&
+                       isValidReview(incoming()) &&
+                       incoming().ownerUid == existing().ownerUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['moderationStatus', 'updatedAt']);
+
+      allow delete: if isValidId(reviewId) && isAdmin();
+    }
+
+    // Per-device FCM tokens stay strictly private per owner
+    match /users/{userId} {
+      match /fcmTokens/{tokenId} {
+        allow list: if isOwnerOrAdmin(userId);
+        allow get: if isValidId(tokenId) && isOwnerOrAdmin(userId);
+
+        allow create: if isSignedIn() &&
+                         isValidId(tokenId) &&
+                         isValidFcmToken(incoming()) &&
+                         incoming().ownerUid == userId &&
+                         incoming().keys().hasAll(['ownerUid', 'token', 'platform', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['ownerUid', 'token', 'platform', 'updatedAt']) &&
+                         isOwnerOrAdmin(userId);
+
+        allow update: if isSignedIn() &&
+                         isValidId(tokenId) &&
+                         isValidFcmToken(incoming()) &&
+                         incoming().ownerUid == existing().ownerUid &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['token', 'platform', 'updatedAt']) &&
+                         isOwnerOrAdmin(userId);
+
+        allow delete: if isValidId(tokenId) && isOwnerOrAdmin(userId);
+      }
+    }
+  }
+}

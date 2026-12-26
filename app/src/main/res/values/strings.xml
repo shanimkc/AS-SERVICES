@@ -1,0 +1,18 @@
+<resources>
+    <string name="app_name">AS Services Admin</string>
+    <string name="user_app_name">AS Services</string>
+    <string name="admin_app_name">AS Admin</string>
+    <string name="user_brand_title">AS SERVICES AREEKODE</string>
+    <string name="user_brand_subtitle">Gas &amp; Appliance Repair</string>
+    <string name="brand_subtitle">Admin Console</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="nav_dashboard">Dashboard</string>
+    <string name="nav_bookings">Bookings</string>
+    <string name="nav_services">Services</string>
+    <string name="nav_reviews">Reviews</string>
+    <string name="cd_back">Navigate back</string>
+    <string name="cd_sign_out">Sign out</string>
+    <string name="cd_add_service">Add new service</string>
+    <string name="cd_call_customer">Call customer</string>
+    <string name="cd_clear_search">Clear search</string>
+</resources>
